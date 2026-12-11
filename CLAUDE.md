@@ -218,11 +218,14 @@ When sensitive data is detected:
 3. Suggests anonymized replacements
 4. Tags issue author for immediate action
 
-**Anonymization Standards:**
+**Abstraction Standards:**
 - Emails: `user@example.com`
-- Customers: `acme-corp`
-- URLs: `company.atlassian.net`
+- Customers: `example-customer`
+- URLs: `jira.example.com`
 - Persons: `john.doe`
+- Project keys: `PROJ`
+
+Use independent synthetic scenarios. Do not preserve a recognizable mapping to real names, project keys, paths, timestamps, quotations, or other source values.
 
 **Developer Guidelines:**
 - **NEVER commit real credentials** (use `.env` files, git-ignored)
@@ -231,12 +234,12 @@ When sensitive data is detected:
 - **Check issue sanitization comments** immediately and fix
 
 **Testing & Validation:**
-All existing issues (manual cleanup completed 2025-10-28):
-- ✅ Issue #4: Anonymized email, Jira URL, connection names
-- ✅ Issue #12: Replaced customer-specific examples with synthetic data
-- ✅ Issue #15: Replaced customer references
+Manual cleanup checks cover:
+- Emails, Jira URLs, and connection names
+- Customer-specific references
+- Real project keys, paths, timestamps, and quotations
 
-**Result**: Public repository is safe for sensitive project work with automated monitoring.
+**Result**: Automated monitoring complements manual review; it does not replace a complete tracked-file scan.
 
 ## Development Guidelines
 

@@ -1147,10 +1147,10 @@ budjira maintains high code quality standards:
 **Automatic Issue Data Sanitization** (GitHub Action):
 - All issues are automatically scanned for sensitive data (emails, customer names, URLs)
 - Warnings posted immediately if patterns detected
-- Always use dummy data in issues: `user@example.com`, `acme-corp`, `company.atlassian.net`
+- Always use independent synthetic data in issues: `user@example.com`, `example-customer`, `jira.example.com`
 - Review PR diffs before submitting to ensure no sensitive information
 
-If you find sensitive data in existing issues, please report it immediately or submit a PR to anonymize it.
+If you find sensitive data in existing issues, please report it immediately or submit a PR to abstract it.
 
 ## 📄 License
 
