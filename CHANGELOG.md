@@ -813,13 +813,13 @@ Closes #14
 - Update CLAUDE.md and context.md for v1.8.0 release
   ([`4704559`](https://github.com/cdds-ab/budjira/commit/4704559c452a643e9213e2f1766c110d0b5a5663))
 
-Updated architecture documentation to reflect Issue #12 Phase 0 implementation:
+Updated architecture documentation to reflect the Phase 0 implementation:
 
 CLAUDE.md: - Added show.py to CLI module list - Updated issue.py models to include Comment and
   Attachment - Added get_issue_details() to JiraClient core methods - Marked new components with
   v1.8.0 version
 
-context.md: - Updated current version to v1.8.0 RELEASED - Changed Feature #12 status from pending
+context.md: - Updated current version to v1.8.0 RELEASED - Changed the feature status from pending
   to RELEASED - Updated release date and version number - Marked all implementation steps as
   completed - Added CI/Release success information
 
@@ -840,13 +840,13 @@ Related to #11
   ([`d3c17ba`](https://github.com/cdds-ab/budjira/commit/d3c17baa6b15f388c2dbc94983e492619f1b087f))
 
 Updated context.md with: - Bug #10 completion (v1.7.2 release) - Issue #11 strategic decision (Jira
-  Server wontfix) - Comprehensive roadmap integration (Issue #12) - 402 tests passing, 81.13%
-  coverage maintained - Pending: Issue #12 comment (draft ready)
+  Server wontfix) - Comprehensive roadmap integration from aggregated feedback - 402 tests passing,
+  81.13% coverage maintained - Pending user-feedback follow-up
 
-- Update roadmap with Issue #12 features
+- Update roadmap with workflow improvements
   ([`e9a496f`](https://github.com/cdds-ab/budjira/commit/e9a496f3d20255c88e4425f55e956fe1ef6c09d9))
 
-Integrate all UX improvements from Issue #12 into product roadmap:
+Integrate UX improvements from aggregated user feedback into the product roadmap:
 
 Phase 0 (v1.7.3 - NEW): - Issue Detail View (budjira show ISSUE-KEY) - 8h, CRITICAL
 
@@ -859,17 +859,15 @@ Phase 2 (v1.9.0 - EXTENDED): - Epic Detail View (--details flag) - 4h, MEDIUM - 
 Phase 3 (v2.0.0 - EXTENDED): - Context Management - 8h, LOW - Standup Helper, Interactive Mode
   (existing)
 
-Total investment increased from 100h to 132h (+32h). All features validated by real-world user
-  feedback.
-
-Related to #12
+The roadmap effort increased to reflect the additional workflow scope. Features were checked against
+recurring user workflow needs.
 
 ### Features
 
 - **cli**: Add issue detail view command (budjira show)
   ([`b04a801`](https://github.com/cdds-ab/budjira/commit/b04a8012f6d739937645fa680a3543652e61929a))
 
-Implements Phase 0 of Issue #12 - comprehensive issue detail view.
+Implements Phase 0 of the issue-detail workflow improvements.
 
 New Features: - Extended Issue model with epic, time tracking, comments, attachments - Added
   JiraClient.get_issue_details() for comprehensive data fetching - Created budjira show ISSUE-KEY
@@ -898,7 +896,7 @@ Testing: - 4 new tests in tests/core/test_jira_client.py::TestJiraClientGetIssue
 Documentation: - README.md: Added Section 4 "View Issue Details" - AI usage prompt: Added "Viewing
   Issue Details" section - .claude/context.md: Updated with feature status and test statistics
 
-Closes #12 (Phase 0)
+Completes Phase 0
 
 
 ## v1.7.2 (2025-10-27)
@@ -1041,7 +1039,7 @@ Moved "Smart caching with dirty detection" from "In Progress" to "Planned" secti
 - **tempo**: Use numeric issueId for worklogs filtering
   ([`7650356`](https://github.com/cdds-ab/budjira/commit/76503566127f040209ce3aa52a56738855f2fd2a))
 
-Tempo Cloud API requires numeric issueId (e.g., 12345) not string issueKey (e.g., "AS-13") when
+Tempo Cloud API requires numeric issueId (e.g., 12345) not string issueKey (e.g., "PROJ-123") when
   filtering worklogs by issue. The CLI now fetches the issue from Jira API to extract the numeric ID
   before calling Tempo.
 
@@ -1060,7 +1058,7 @@ Changes: - Changed TempoClient.get_worklogs: issue_key → issue_id parameter - 
 - **tempo**: Use numeric issueId instead of issueKey for Tempo API
   ([`2ebd935`](https://github.com/cdds-ab/budjira/commit/2ebd935c40b2b98f408fb1e41c2b64095fb58f88))
 
-Tempo Cloud API requires numeric issueId (e.g., 12345) not string issueKey (e.g., "AS-13"). The CLI
+Tempo Cloud API requires numeric issueId (e.g., 12345) not string issueKey (e.g., "PROJ-123"). The CLI
   now fetches the issue from Jira API to extract the numeric ID before calling Tempo.
 
 Fixes #5 (second root cause)

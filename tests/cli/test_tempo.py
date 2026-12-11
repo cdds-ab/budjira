@@ -133,7 +133,7 @@ def test_tempo_log_passes_correct_account_id(mock_tempo_connection, mock_tempo_c
 def test_tempo_log_uses_issue_id_not_key(mock_tempo_connection, mock_tempo_client, mock_jira_client):
     """Test that tempo log uses numeric issueId from Jira API, not issueKey (Bug #5 continued).
 
-    Regression test: Tempo API requires issueId (numeric like 12345), not issueKey (string like "AS-13").
+    Regression test: Tempo API requires issueId (numeric like 12345), not issueKey (string like "PROJ-123").
     The code must fetch the issue from Jira API to get the numeric ID.
 
     Root cause from user's curl test:
@@ -148,14 +148,14 @@ def test_tempo_log_uses_issue_id_not_key(mock_tempo_connection, mock_tempo_clien
     # Mock Jira API issue() response with numeric ID
     mock_issue = MagicMock()
     mock_issue.id = "12345"  # Jira returns this as string
-    mock_issue.key = "AS-13"
+    mock_issue.key = "PROJ-123"
     mock_jira_client.from_connection.return_value.client.issue.return_value = mock_issue
 
     # Mock successful Tempo worklog creation
     mock_worklog = TempoWorklog(
         self="https://api.tempo.io/worklogs/88888",
         tempoWorklogId=88888,
-        issue=TempoIssue(self="https://api.tempo.io/issues/12345", key="AS-13", id=12345),
+        issue=TempoIssue(self="https://api.tempo.io/issues/12345", key="PROJ-123", id=12345),
         timeSpentSeconds=1800,
         startDate=date(2025, 10, 26),
         startTime="09:00:00",
@@ -171,13 +171,13 @@ def test_tempo_log_uses_issue_id_not_key(mock_tempo_connection, mock_tempo_clien
 
     result = runner.invoke(
         app,
-        ["tempo", "log", "AS-13", "30m", "--comment", "Testing issueId"],
+        ["tempo", "log", "PROJ-123", "30m", "--comment", "Testing issueId"],
     )
 
     assert result.exit_code == 0
 
     # CRITICAL 1: Verify Jira API was called to fetch the issue (to get numeric ID)
-    mock_jira_client.from_connection.return_value.client.issue.assert_called_once_with("AS-13")
+    mock_jira_client.from_connection.return_value.client.issue.assert_called_once_with("PROJ-123")
 
     # CRITICAL 2: Verify that create_worklog was called with numeric issueId, NOT issueKey
     mock_tempo_client.create_worklog.assert_called_once()
@@ -185,7 +185,7 @@ def test_tempo_log_uses_issue_id_not_key(mock_tempo_connection, mock_tempo_clien
     assert "issue_id" in call_kwargs, "Tempo API requires 'issue_id' parameter"
     assert call_kwargs["issue_id"] == 12345, (
         "issue_id must be numeric ID (12345) from Jira API, "
-        "not issueKey string ('AS-13'). Tempo returns: "
+        "not issueKey string ('PROJ-123'). Tempo returns: "
         '{"errors":[{"message":"Issue id cannot be null"}]}'
     )
     assert "issue_key" not in call_kwargs, "issue_key should not be sent to Tempo API, only issue_id"
@@ -389,26 +389,26 @@ def test_tempo_worklogs_uses_issue_id_not_key(mock_tempo_connection, mock_tempo_
     """Test that tempo worklogs uses numeric issueId for filtering (Bug #7).
 
     Regression test for Bug #7: tempo worklogs ISSUE-KEY fails with 400 Bad Request.
-    The Tempo API requires numeric issueId (like 12345) not issueKey (like "AS-13")
+    The Tempo API requires numeric issueId (like 12345) not issueKey (like "PROJ-123")
     when filtering worklogs by issue.
 
     Root cause from user report:
-    400 Client Error: Bad Request for url: https://api.tempo.io/4/worklogs?issue=AS-13
+    400 Client Error: Bad Request for url: https://api.tempo.io/4/worklogs?issue=PROJ-123
     """
     # Mock Jira API issue() response with numeric ID
     mock_issue = MagicMock()
     mock_issue.id = "12345"  # Jira returns as string
-    mock_issue.key = "AS-13"
+    mock_issue.key = "PROJ-123"
     mock_jira_client.from_connection.return_value.client.issue.return_value = mock_issue
 
     # Mock empty worklog response
     mock_tempo_client.get_worklogs.return_value = []
 
-    result = runner.invoke(app, ["tempo", "worklogs", "AS-13"])
+    result = runner.invoke(app, ["tempo", "worklogs", "PROJ-123"])
     assert result.exit_code == 0
 
     # CRITICAL 1: Verify Jira API was called to fetch the issue (to get numeric ID)
-    mock_jira_client.from_connection.return_value.client.issue.assert_called_once_with("AS-13")
+    mock_jira_client.from_connection.return_value.client.issue.assert_called_once_with("PROJ-123")
 
     # CRITICAL 2: Verify that get_worklogs was called with numeric issue_id, NOT issue_key
     mock_tempo_client.get_worklogs.assert_called_once()
@@ -416,7 +416,7 @@ def test_tempo_worklogs_uses_issue_id_not_key(mock_tempo_connection, mock_tempo_
     assert "issue_id" in call_kwargs, "Tempo API requires 'issue_id' parameter"
     assert call_kwargs["issue_id"] == 12345, (
         "issue_id must be numeric ID (12345) from Jira API, "
-        "not issueKey string ('AS-13'). Tempo returns 400 Bad Request otherwise."
+        "not issueKey string ('PROJ-123'). Tempo returns 400 Bad Request otherwise."
     )
     assert "issue_key" not in call_kwargs, "issue_key should not be sent to Tempo API, only issue_id"
 

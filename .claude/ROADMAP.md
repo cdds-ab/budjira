@@ -65,10 +65,10 @@ Based on research of Jira usage patterns and CLI best practices, budjira current
 ## 🚀 Feature Roadmap (Prioritized)
 
 ### 🔥 Phase 0: Quick Wins - v1.7.3 (Q4 2025)
-**Goal:** Address most critical UX gap discovered via user feedback (Issue #12)
+**Goal:** Address the critical workflow gap between creating and reading issues
 
 #### Issue Detail View Command ⭐⭐⭐⭐⭐
-**Priority:** CRITICAL (Issue #12 Point 2 - "You can't read what you created!")
+**Priority:** CRITICAL (closes the create/read workflow gap)
 **Effort:** 6-8 hours
 
 ```bash
@@ -178,31 +178,31 @@ budjira comments PROJ-123                      # Show comments
 ---
 
 #### 4. Connection Auto-Detection ⭐⭐⭐⭐
-**Priority:** HIGH (Issue #12 Point 4 - Prevents wrong-connection errors)
+**Priority:** HIGH (prevents wrong-connection errors)
 **Effort:** 12 hours
 
 ```bash
 # Synthetic example: automatic detection based on issue key
-budjira show DEMO-13
-# → Detects "DEMO" project key → uses acme-corp connection automatically
+budjira show ALPHA-27
+# → Detects "ALPHA" project key → uses team-alpha connection automatically
 
-budjira show OPS-4
-# → Detects "OPS" project key → uses operations connection automatically
+budjira show BETA-91
+# → Detects "BETA" project key → uses team-beta connection automatically
 ```
 
 **Implementation:**
 - Extend Connection model with `project_keys` field:
 ```toml
 # Synthetic example: ~/.config/budjira/connections.toml
-[connections.acme-corp]
-name = "acme-corp"
-jira_url = "https://company.atlassian.net"
-project_keys = ["DEMO", "EXAMPLE"]  # Map these keys to this connection
+[connections.team-alpha]
+name = "team-alpha"
+jira_url = "https://alpha.example.com"
+project_keys = ["ALPHA", "DOCS"]  # Map these keys to this connection
 
-[connections.operations]
-name = "operations"
-jira_url = "https://company.atlassian.net"
-project_keys = ["OPS", "SUPPORT"]
+[connections.team-beta]
+name = "team-beta"
+jira_url = "https://beta.example.com"
+project_keys = ["BETA", "LAB"]
 ```
 
 - Add `resolve_connection_from_issue_key()` helper in `utils/connection.py`
@@ -214,7 +214,7 @@ project_keys = ["OPS", "SUPPORT"]
 
 **Business Impact:**
 - Eliminates silent failures and wrong-connection errors
-- Natural UX: "DEMO-13" automatically uses correct connection
+- Natural UX: "ALPHA-27" automatically uses correct connection
 - Multi-project workflows become seamless
 
 **Example Scenario:**
@@ -289,12 +289,12 @@ budjira tempo summary --export pdf           # PDF invoice (future)
 ---
 
 #### 7. Epic Detail View (`--details` flag) ⭐⭐⭐
-**Priority:** MEDIUM (Issue #12 Point 3 - Sprint planning needs)
+**Priority:** MEDIUM (supports sprint planning)
 **Effort:** 4 hours
 
 ```bash
-budjira epic show DEMO-3 --details      # Show full story descriptions
-budjira epic show DEMO-3 --verbose      # Include acceptance criteria
+budjira epic show SAMPLE-8 --details      # Show full story descriptions
+budjira epic show SAMPLE-8 --verbose      # Include acceptance criteria
 ```
 
 **Current Behavior:**
@@ -399,18 +399,18 @@ budjira                          # Start interactive mode
 ---
 
 #### 10. Context Management ⭐⭐
-**Priority:** LOW (Issue #12 Point 4 - Alternative to auto-detection)
+**Priority:** LOW (alternative to auto-detection)
 **Effort:** 8 hours
 
 ```bash
 # Synthetic example
-budjira context set --connection acme-corp --project DEMO
+budjira context set --connection team-alpha --project ALPHA
 # → Saves to .budjira-context in current directory
 
 budjira context show
 # Current Context:
-# - Connection: acme-corp
-# - Project: DEMO
+# - Connection: team-alpha
+# - Project: ALPHA
 
 budjira context clear
 # → Removes context file
@@ -431,9 +431,9 @@ budjira context clear
 - JSON file storage: `{cwd}/.budjira-context`
 ```json
 {
-  "connection": "acme-corp",
-  "project": "DEMO",
-  "set_at": "2026-01-15T10:30:00Z"
+  "connection": "team-alpha",
+  "project": "ALPHA",
+  "set_at": "2030-01-02T03:04:05Z"
 }
 ```
 - Auto-load context on command execution
@@ -441,13 +441,13 @@ budjira context clear
 **Use Case:**
 ```bash
 # Synthetic example
-cd ~/projects/example-migration
-budjira context set --connection acme-corp
+cd ~/projects/sandbox
+budjira context set --connection team-alpha --project ALPHA
 
-# Now all commands default to acme-corp
-budjira show DEMO-13        # Uses acme-corp automatically
-budjira create              # Creates in acme-corp/DEMO
-budjira tempo log DEMO-13 2h  # Logs to acme-corp
+# Now all commands default to team-alpha/ALPHA
+budjira show ALPHA-27
+budjira create
+budjira tempo log ALPHA-27 30m
 ```
 
 **Business Impact:**
@@ -468,22 +468,22 @@ budjira tempo log DEMO-13 2h  # Logs to acme-corp
 
 ## 📊 Feature Impact Matrix
 
-| Feature | Developer % | Freelancer % | PM % | Effort | Priority | ROI | Issue |
-|---------|-------------|--------------|------|--------|----------|-----|-------|
-| **Issue Detail View** | 95% | 80% | 90% | 8h | 🔥 CRITICAL | 10/10 | #12 |
+| Feature | Developer % | Freelancer % | PM % | Effort | Priority | ROI | Source |
+|---------|-------------|--------------|------|--------|----------|-----|--------|
+| **Issue Detail View** | 95% | 80% | 90% | 8h | 🔥 CRITICAL | 10/10 | Feedback |
 | Sprint Management | 85% | 20% | 95% | 24h | 🔥 CRITICAL | 10/10 | - |
-| Quick Aliases | 90% | 70% | 40% | 4h | 🔥 HIGH | 10/10 | #12 |
-| **Connection Auto-Detect** | 70% | 60% | 50% | 12h | ⭐ HIGH | 9/10 | #12 |
-| Comments | 70% | 30% | 60% | 8h | ⭐ HIGH | 9/10 | #12 |
+| Quick Aliases | 90% | 70% | 40% | 4h | 🔥 HIGH | 10/10 | Feedback |
+| **Connection Auto-Detect** | 70% | 60% | 50% | 12h | ⭐ HIGH | 9/10 | Feedback |
+| Comments | 70% | 30% | 60% | 8h | ⭐ HIGH | 9/10 | Feedback |
 | Issue Linking | 60% | 10% | 50% | 12h | ⭐ MEDIUM | 7/10 | - |
 | Batch Time Logging | 10% | 90% | 5% | 10h | ⭐ MEDIUM | 8/10 | - |
 | Timesheet Summary | 15% | 85% | 30% | 8h | ⭐ MEDIUM | 7/10 | - |
-| **Epic Detail View** | 40% | 20% | 80% | 4h | ⭐ MEDIUM | 7/10 | #12 |
+| **Epic Detail View** | 40% | 20% | 80% | 4h | ⭐ MEDIUM | 7/10 | Feedback |
 | Standup Helper | 75% | 20% | 80% | 6h | 💎 LOW | 8/10 | - |
 | Interactive Mode | 40% | 20% | 15% | 20h | 💎 LOW | 5/10 | - |
-| **Context Management** | 30% | 20% | 40% | 8h | 💎 LOW | 6/10 | #12 |
+| **Context Management** | 30% | 20% | 40% | 8h | 💎 LOW | 6/10 | Feedback |
 
-**Bold** = New features from Issue #12
+**Bold** = New features derived from aggregated user feedback
 
 ---
 
@@ -586,7 +586,7 @@ budjira tempo batch yesterday.csv  # Batch time logging
 ## 📅 Timeline Overview
 
 ```
-Q4 2025 (Oct-Dec)    v1.7.3  Quick Wins        8h   Issue detail view (Issue #12)
+Q4 2025 (Oct-Dec)    v1.7.3  Quick Wins        8h   Issue detail view
 Q1 2026 (Jan-Mar)    v1.8.0  Foundation        48h  Critical gaps + auto-detect
 Q2 2026 (Apr-Jun)    v1.9.0  Enhancement       34h  Niche excellence + epic details
 Q3 2026 (Jul-Sep)    v2.0.0  Polish            42h  Premium UX + context mgmt
@@ -595,7 +595,7 @@ Q4 2026 (Oct-Dec)    v2.1.0  Maintenance       -    Bug fixes, minor features
 
 **Total Investment:** ~132 hours (~3 weeks of focused development)
 **Previous Plan:** ~100 hours
-**Increase:** +32 hours (user-driven features from Issue #12)
+**Increase:** +32 hours (additional scope from aggregated user feedback)
 
 ---
 
@@ -649,12 +649,9 @@ budjira continue  # Resume last workflow
 
 ---
 
-## 📎 GitHub Issues Tracking
+## 📎 Feedback Themes
 
-This roadmap incorporates user feedback and feature requests from:
-
-### Issue #12 - [FR] Improve UX: Issue detail view, workflow shortcuts, and context awareness
-**Status:** Open | **Impact:** HIGH | **Date:** 2025-10-27
+This roadmap incorporates aggregated user feedback on workflow visibility and context awareness.
 
 **Features Integrated:**
 1. ✅ **Issue Detail View** → Phase 0 (v1.7.3) - CRITICAL
@@ -666,12 +663,12 @@ This roadmap incorporates user feedback and feature requests from:
 7. ✅ **Context management** → Phase 3 (NEW) - LOW
 
 **User Impact:**
-- **100% coverage** of Issue #12 feature requests
-- **4 new features** added to roadmap
-- **3 existing features** validated by real-world user feedback
-- **Phase 0 created** to address most critical gap immediately
+- Addresses recurring create/read and navigation needs
+- Adds detail views and context management
+- Extends existing workflow shortcuts and search behavior
+- Prioritizes critical workflow gaps
 
-**Expected Outcome:**
+**Intended Benefit:**
 The proposed improvements should make the CLI more useful for daily project-management work.
 
 ---
@@ -682,13 +679,13 @@ The proposed improvements should make the CLI more useful for daily project-mana
 - CLI Design Best Practices (clig.dev, Atlassian)
 - Competitor Analysis (jira-cli, go-jira, ACLI)
 - Budjira current feature set (v1.7.2)
-- **User Feedback:** GitHub Issue #12 (Real-world PM workflow)
+- **User Feedback:** Aggregated workflow needs
 
 ---
 
 ## ✅ Sign-Off
 
-**Analysis Date:** 2025-10-27 (Updated with Issue #12 feedback)
+**Analysis Date:** 2025-10-27 (Updated from aggregated user feedback)
 **Analyst Role:** Requirements Engineer & Product Workflow Expert
 **Status:** Ready for stakeholder review
 
@@ -700,4 +697,4 @@ The proposed improvements should make the CLI more useful for daily project-mana
 
 **Expected Outcome:** budjira becomes the definitive Daily Driver for Jira Cloud users with 100% coverage of critical workflows and smart context awareness.
 
-**Validation:** All Phase 0-1 features validated by real-world user feedback (Issue #12).
+**Validation:** Phase 0-1 features were checked against recurring user workflow needs.
