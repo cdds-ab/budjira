@@ -860,7 +860,7 @@ Phase 3 (v2.0.0 - EXTENDED): - Context Management - 8h, LOW - Standup Helper, In
   (existing)
 
 The roadmap effort increased to reflect the additional workflow scope. Features were checked against
-recurring user workflow needs.
+  recurring user workflow needs.
 
 ### Features
 
