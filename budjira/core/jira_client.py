@@ -218,6 +218,7 @@ class JiraClient:
         assignee: str | None = None,
         labels: list[str] | None = None,
         description_dialect: DescriptionDialect = "markdown",
+        components: list[str] | None = None,
         **extra_fields: Any,
     ) -> Issue:
         """Create a new issue.
@@ -234,6 +235,7 @@ class JiraClient:
             assignee,
             labels,
             description_dialect,
+            components=components,
             **extra_fields,
         )
 

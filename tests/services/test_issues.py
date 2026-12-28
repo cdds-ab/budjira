@@ -1,9 +1,11 @@
 # mypy: disable-error-code="attr-defined,union-attr"
 """Tests for issue service."""
 
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from budjira.models.project import ProjectComponent
 from budjira.services.issues import CURRENT_USER_PLACEHOLDER, IssueService, build_create_fields, build_update_fields
 from budjira.utils.errors import InvalidIssueError, JiraAPIError
 from budjira.utils.errors import PermissionError as BudjiraPermissionError
@@ -338,3 +340,105 @@ class TestPriorityErrorHint:
             service.create("PROJ", "summary", "Task", priority="Urgent")
 
         assert "Available priorities" not in str(exc_info.value)
+
+
+class TestIssueComponents:
+    @staticmethod
+    def _available() -> list[ProjectComponent]:
+        return [ProjectComponent(id="1", name="A"), ProjectComponent(id="2", name="B")]
+
+    def test_build_create_fields_uses_named_components(self) -> None:
+        fields = build_create_fields("PROJ", "S", "Task", components=["A", "B"])
+        assert fields["components"] == [{"name": "A"}, {"name": "B"}]
+        assert "components" not in build_create_fields("PROJ", "S", "Task")
+
+    def test_build_component_update_uses_add_remove_operations(self) -> None:
+        from budjira.services.issues import build_component_update
+
+        add = ["B"]
+        remove = ["A"]
+        payload = build_component_update(add, remove)
+
+        assert payload == {"components": [{"add": {"name": "B"}}, {"remove": {"name": "A"}}]}
+        assert add == ["B"] and remove == ["A"]
+        assert build_component_update() == {"components": []}
+
+    def test_create_with_valid_components_sends_payload(self) -> None:
+        mock_client = MagicMock()
+        service = IssueService(mock_client)
+
+        with (
+            patch("budjira.services.issues.ProjectService.list_components", return_value=self._available()),
+            patch("budjira.services.issues.Issue.from_jira_issue", return_value=MagicMock()),
+        ):
+            service.create("PROJ", "S", "Task", components=["A", "B"])
+
+        fields = mock_client.create_issue.call_args.kwargs["fields"]
+        assert fields["components"] == [{"name": "A"}, {"name": "B"}]
+
+    def test_create_with_unknown_component_creates_nothing_and_lists_available(self) -> None:
+        from budjira.utils.errors import ValidationError
+
+        mock_client = MagicMock()
+        service = IssueService(mock_client)
+
+        with patch("budjira.services.issues.ProjectService.list_components", return_value=self._available()):
+            with pytest.raises(ValidationError) as exc_info:
+                service.create("PROJ", "S", "Task", components=["Missing"])
+
+        message = str(exc_info.value)
+        assert "Missing" in message and "A" in message and "B" in message
+        mock_client.create_issue.assert_not_called()
+
+    def test_update_components_preserves_other_components_via_operations(self) -> None:
+        mock_client = MagicMock()
+        mock_issue = MagicMock()
+        mock_issue.fields.project.key = "PROJ"
+        mock_client.issue.return_value = mock_issue
+        current = ["A"]
+
+        def apply_operations(*, update: dict[str, Any]) -> None:
+            nonlocal current
+            for operation in update["components"]:
+                if "add" in operation:
+                    name = operation["add"]["name"]
+                    if name not in current:
+                        current.append(name)
+                else:
+                    current = [name for name in current if name != operation["remove"]["name"]]
+
+        mock_issue.update.side_effect = apply_operations
+        service = IssueService(mock_client)
+
+        with patch("budjira.services.issues.ProjectService.list_components", return_value=self._available()):
+            service.update_components("PROJ-1", add=["B"])
+            assert current == ["A", "B"]
+            service.update_components("PROJ-1", remove=["A"])
+            assert current == ["B"]
+
+        for call in mock_issue.update.call_args_list:
+            assert "fields" not in call.kwargs
+
+    def test_update_components_unknown_name_performs_no_update(self) -> None:
+        from budjira.utils.errors import ValidationError
+
+        mock_client = MagicMock()
+        mock_issue = MagicMock()
+        mock_issue.fields.project.key = "PROJ"
+        mock_client.issue.return_value = mock_issue
+        service = IssueService(mock_client)
+
+        with patch("budjira.services.issues.ProjectService.list_components", return_value=self._available()):
+            with pytest.raises(ValidationError) as exc_info:
+                service.update_components("PROJ-1", add=["B", "Missing"], remove=["A"])
+
+        assert "Missing" in str(exc_info.value) and "A, B" in str(exc_info.value)
+        mock_issue.update.assert_not_called()
+
+    def test_create_facade_passes_components_explicitly(self) -> None:
+        from budjira.core.jira_client import JiraClient
+
+        client = JiraClient.__new__(JiraClient)
+        client.issues = MagicMock()
+        client.create_issue("PROJ", "S", "Task", components=["A"])
+        assert client.issues.create.call_args.kwargs == {"components": ["A"]}

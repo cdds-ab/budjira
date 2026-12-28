@@ -8,8 +8,9 @@ from jira.exceptions import JIRAError
 
 from budjira.models.issue import Issue
 from budjira.services.base import BaseJiraService
+from budjira.services.projects import ProjectService
 from budjira.utils.description import render_description
-from budjira.utils.errors import InvalidIssueError, JiraAPIError, PermissionError
+from budjira.utils.errors import InvalidIssueError, JiraAPIError, PermissionError, ValidationError
 
 if TYPE_CHECKING:
     from budjira.models.connection import DescriptionDialect
@@ -30,6 +31,7 @@ def build_create_fields(
     description_dialect: DescriptionDialect = "markdown",
     extra_fields: dict[str, Any] | None = None,
     priority_id: str | None = None,
+    components: list[str] | None = None,
 ) -> dict[str, Any]:
     """Assemble the exact ``fields`` payload for issue creation.
 
@@ -48,6 +50,7 @@ def build_create_fields(
         extra_fields: Additional fields (timetracking, parent, custom fields)
         priority_id: Priority as numeric ID (sent as {"id": ...}; wins over
             priority when both are given)
+        components: Component names
 
     Returns:
         The ``fields`` dict for the create call
@@ -67,9 +70,21 @@ def build_create_fields(
         fields["assignee"] = {"name": assignee}
     if labels:
         fields["labels"] = labels
+    if components:
+        fields["components"] = [{"name": name} for name in components]
     if extra_fields:
         fields.update(extra_fields)
     return fields
+
+
+def build_component_update(
+    add: list[str] | None = None,
+    remove: list[str] | None = None,
+) -> dict[str, list[dict[str, dict[str, str]]]]:
+    """Build non-destructive Jira component add/remove operations."""
+    operations = [{"add": {"name": name}} for name in add or []]
+    operations.extend({"remove": {"name": name}} for name in remove or [])
+    return {"components": operations}
 
 
 def build_update_fields(
@@ -256,6 +271,7 @@ class IssueService(BaseJiraService):
         assignee: str | None = None,
         labels: list[str] | None = None,
         description_dialect: DescriptionDialect = "markdown",
+        components: list[str] | None = None,
         **extra_fields: Any,
     ) -> Issue:
         """Create a new issue.
@@ -271,18 +287,20 @@ class IssueService(BaseJiraService):
             assignee: Assignee username
             labels: List of labels
             description_dialect: Dialect the description is authored in, resolved by the caller
+            components: Component names
             **extra_fields: Additional custom fields
 
         Returns:
             Created Issue object
 
         Raises:
-            ValidationError: If required fields are missing
+            ValidationError: If required fields or components are invalid
             PermissionError: If user lacks create permission
             JiraAPIError: If creation fails
         """
         try:
             self._log_operation("Create issue", project=project_key, type=issue_type, summary=summary)
+            self._validate_components(project_key, components)
 
             fields = build_create_fields(
                 project_key,
@@ -295,6 +313,7 @@ class IssueService(BaseJiraService):
                 description_dialect,
                 extra_fields,
                 priority_id=priority_id,
+                components=components,
             )
 
             jira_issue = self.client.create_issue(fields=fields)
@@ -313,7 +332,7 @@ class IssueService(BaseJiraService):
             else:
                 self._handle_jira_error(e, "Create issue", project=project_key)
                 raise  # Ensure type checker knows this path raises
-        except (PermissionError, JiraAPIError):
+        except (PermissionError, JiraAPIError, ValidationError):
             raise
         except Exception as e:
             raise JiraAPIError(f"Unexpected error creating issue: {e}") from e
@@ -419,6 +438,45 @@ class IssueService(BaseJiraService):
                 self._handle_jira_error(e, "Update issue", issue_key=issue_key)
         except Exception as e:
             raise JiraAPIError(f"Unexpected error updating issue: {e}") from e
+
+    def update_components(
+        self,
+        issue_key: str,
+        add: list[str] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Add/remove components after validating all names against the issue's project."""
+        try:
+            self._log_operation("Update issue components", issue_key=issue_key)
+            issue = self.client.issue(issue_key, fields="project")
+            project_key = str(issue.fields.project.key)
+            requested = list(dict.fromkeys([*(add or []), *(remove or [])]))
+            self._validate_components(project_key, requested)
+
+            operations = build_component_update(add, remove)
+            if operations["components"]:
+                issue.update(update=operations)
+                self._logger.info(f"Successfully updated components on {issue_key}")
+        except JIRAError as e:
+            if e.status_code == 404:
+                raise InvalidIssueError(f"Issue '{issue_key}' not found") from e
+            self._handle_jira_error(e, "Update issue components", issue_key=issue_key)
+        except (InvalidIssueError, ValidationError, PermissionError, JiraAPIError):
+            raise
+        except Exception as e:
+            raise JiraAPIError(f"Unexpected error updating components: {e}") from e
+
+    def _validate_components(self, project_key: str, components: list[str] | None) -> None:
+        """Raise before a write when any component name is not offered by the project."""
+        if not components:
+            return
+        available = [component.name for component in ProjectService(self.client).list_components(project_key)]
+        unknown = list(dict.fromkeys(name for name in components if name not in available))
+        if unknown:
+            offered = ", ".join(available) if available else "none"
+            raise ValidationError(
+                f"Unknown component(s): {', '.join(unknown)}. Available components in project '{project_key}': {offered}"
+            )
 
     def _available_priorities_hint(self, priority_given: str | None) -> str:
         """Best-effort list of the instance's priorities after a rejected one.

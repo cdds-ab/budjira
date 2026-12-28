@@ -81,6 +81,7 @@ class TestCreateCommand:
             assignee=None,
             labels=[],
             description_dialect="markdown",
+            components=None,
         )
 
     @patch("budjira.cli.create.get_settings")
@@ -141,6 +142,7 @@ class TestCreateCommand:
             assignee="jdoe",
             labels=["bug", "urgent"],
             description_dialect="markdown",
+            components=None,
         )
 
     @patch("budjira.cli.create.JiraClient")
@@ -1975,3 +1977,66 @@ class TestCreatePriorityId:
         assert result.exit_code == 1
         assert "cannot be used together" in result.stdout
         mock_jira_client_class.from_connection.assert_not_called()
+
+
+@patch("budjira.cli.create.JiraClient")
+@patch("budjira.cli.create.get_active_connection")
+def test_create_with_components_reaches_service(
+    mock_get_active_connection: Mock,
+    mock_jira_client_class: Mock,
+    mock_connection: Connection,
+    mock_created_issue: Issue,
+) -> None:
+    mock_get_active_connection.return_value = mock_connection
+    mock_client = MagicMock()
+    mock_client.create_issue.return_value = mock_created_issue
+    mock_jira_client_class.from_connection.return_value = mock_client
+
+    result = runner.invoke(
+        app,
+        [
+            "New issue",
+            "--type",
+            "Task",
+            "--component",
+            "A",
+            "--component",
+            "B",
+            "--no-interactive",
+            "--skip-dor",
+        ],
+    )
+
+    assert result.exit_code == 0, result.stdout
+    assert mock_client.create_issue.call_args.kwargs["components"] == ["A", "B"]
+
+
+@patch("budjira.cli.create.JiraClient")
+@patch("budjira.cli.create.get_active_connection")
+def test_create_components_dry_run_matches_payload_and_makes_no_client(
+    mock_get_active_connection: Mock,
+    mock_jira_client_class: Mock,
+    mock_connection: Connection,
+) -> None:
+    mock_get_active_connection.return_value = mock_connection
+
+    result = runner.invoke(
+        app,
+        [
+            "New issue",
+            "--type",
+            "Task",
+            "--component",
+            "A",
+            "--component",
+            "B",
+            "--no-interactive",
+            "--dry-run",
+        ],
+    )
+
+    assert result.exit_code == 0, result.stdout
+    assert '"components"' in result.stdout
+    assert result.stdout.count('"name": "A"') == 1
+    assert result.stdout.count('"name": "B"') == 1
+    mock_jira_client_class.from_connection.assert_not_called()

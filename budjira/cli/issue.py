@@ -12,7 +12,7 @@ from rich.table import Table
 
 from budjira.core.jira_client import JiraClient
 from budjira.models.transition import Transition
-from budjira.services.issues import CURRENT_USER_PLACEHOLDER, build_update_fields
+from budjira.services.issues import CURRENT_USER_PLACEHOLDER, build_component_update, build_update_fields
 from budjira.utils.connection import get_active_connection
 from budjira.utils.description import DescriptionDialectOption, resolve_description_dialect
 from budjira.utils.errors import BudjiraError, InvalidIssueError, PermissionError
@@ -248,31 +248,16 @@ def _display_update_dry_run(
     log_work: str | None,
     work_comment: str | None,
     priority_id: str | None = None,
+    add_component: list[str] | None = None,
+    remove_component: list[str] | None = None,
 ) -> None:
-    """Show the exact update payload(s) without touching the API.
+    """Show the exact update payload(s) without touching the API."""
+    component_payload = build_component_update(add_component, remove_component)
+    has_fields = any([assignee is not None, priority, priority_id, summary, description])
+    if has_fields or component_payload["components"]:
+        console.print(f"[cyan]Dry run:[/cyan] would update {issue_key} — no API call made")
 
-    Prints the ``fields`` dict the update call would send (with the
-    description already converted) plus one line per non-fields operation
-    (labels, epic link, worklog).
-
-    Args:
-        issue_key: Issue that would be updated
-        conn: Active connection (resolves the description dialect)
-        assignee: Assignee option value
-        priority: Priority option value
-        summary: Summary option value
-        description: Description option value (raw, as authored)
-        description_dialect: Dialect override option value
-        add_label: Labels that would be added
-        remove_label: Labels that would be removed
-        epic: Epic the issue would be linked to
-        original_estimate: Original estimate option value
-        remaining_estimate: Remaining estimate option value
-        log_work: Work time that would be logged
-        work_comment: Worklog comment
-        priority_id: Priority as numeric ID option value
-    """
-    if any([assignee is not None, priority, priority_id, summary, description]):
+    if has_fields:
         update_fields = build_update_fields(
             assignee=assignee,
             priority=priority,
@@ -281,7 +266,6 @@ def _display_update_dry_run(
             description_dialect=resolve_description_dialect(description_dialect, conn),
             priority_id=priority_id,
         )
-        console.print(f"[cyan]Dry run:[/cyan] would update {issue_key} — no API call made")
         console.print("[cyan]fields payload:[/cyan]")
         console.print(Syntax(json.dumps(update_fields, indent=2, ensure_ascii=False), "json", word_wrap=True))
         if assignee is not None and assignee.lower() == "currentuser()":
@@ -294,6 +278,10 @@ def _display_update_dry_run(
                 f"[cyan]Description after conversion (dialect: {dialect}) — the exact string that would be sent:[/cyan]"
             )
             console.print(Panel(update_fields["description"], expand=False))
+
+    if component_payload["components"]:
+        console.print("[cyan]update.components payload:[/cyan]")
+        console.print(Syntax(json.dumps(component_payload, indent=2, ensure_ascii=False), "json", word_wrap=True))
 
     if add_label:
         console.print(f"[dim]Would add labels: {', '.join(add_label)}[/dim]")
@@ -347,6 +335,12 @@ def update_issue(
     ] = None,
     add_label: Annotated[list[str] | None, typer.Option("--add-label", help="Add label (repeatable)")] = None,
     remove_label: Annotated[list[str] | None, typer.Option("--remove-label", help="Remove label (repeatable)")] = None,
+    add_component: Annotated[
+        list[str] | None, typer.Option("--add-component", help="Add component (repeatable)")
+    ] = None,
+    remove_component: Annotated[
+        list[str] | None, typer.Option("--remove-component", help="Remove component (repeatable)")
+    ] = None,
     summary: Annotated[str | None, typer.Option("--summary", help="Update summary")] = None,
     description: Annotated[str | None, typer.Option("--description", help="Update description")] = None,
     description_dialect: Annotated[
@@ -373,8 +367,9 @@ def update_issue(
 ) -> None:
     """Update an existing Jira issue.
 
-    Update status, assignee, priority, labels, summary, and description.
-    Multiple updates can be performed in a single command.
+    Update status, assignee, priority, labels, components, summary, and description.
+    Multiple updates can be performed in a single command. Component add/remove
+    operations preserve unmentioned components and validate names before any write.
 
     Description dialect: descriptions are uploaded as Jira wiki markup. Choose
     "markdown" (the default) for instances where authors write Markdown - budjira
@@ -420,6 +415,8 @@ def update_issue(
                 priority_id,
                 add_label,
                 remove_label,
+                add_component,
+                remove_component,
                 summary,
                 description,
                 epic,
@@ -446,7 +443,17 @@ def update_issue(
             console.print("[red]Error:[/red] --field requires --status; screen fields belong to a transition.")
             raise typer.Exit(1)
 
-        # Perform status transition first (if specified)
+        if not dry_run and (add_component or remove_component):
+            try:
+                client.issues.update_components(issue_key, add=add_component, remove=remove_component)
+            except BudjiraError as e:
+                console.print(f"[red]✗[/red] Update failed: {e}")
+                raise typer.Exit(1) from e
+            for name in add_component or []:
+                changes.append(("Component", f"+ {name}"))
+            for name in remove_component or []:
+                changes.append(("Component", f"- {name}"))
+
         if status:
             try:
                 matched, resolved = _collect_transition_fields(client, issue_key, status, field, interactive, dry_run)
@@ -486,6 +493,8 @@ def update_issue(
                 log_work=log_work,
                 work_comment=work_comment,
                 priority_id=priority_id,
+                add_component=add_component,
+                remove_component=remove_component,
             )
             return
 

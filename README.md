@@ -194,6 +194,7 @@ budjira search "project = PROJ AND status = 'In Progress'"
 # Search with filters
 budjira search --status "In Progress" --assignee currentUser()
 budjira search --project PROJ --type Bug --max 100
+budjira search --component "Customer Portal"  # component values are always quoted
 
 # Cap the total number of results (--max, --limit/-n and --max-results are aliases)
 budjira search "project = PROJ ORDER BY created DESC" --limit 5
@@ -259,7 +260,17 @@ budjira create issue "Implement login form" --type Subtask --parent PROJ-123 --n
 # Priority as numeric ID (instances that reject priority names)
 budjira create issue "Fix bug" --type Bug --priority-id 3 --no-interactive
 budjira issue update PROJ-123 --priority-id 3
+
+# Set one or more components (repeat --component)
+budjira create issue "New portal feature" --type Story \
+  --component "Customer Portal" --component "Billing" --no-interactive
 ```
+
+**Components:** `--component NAME` is repeatable on `create issue` and writes Jira's
+system `components` field (not a custom field). Before a real create, budjira checks
+the names against the project's live components. Unknown names fail before creation
+and the error lists the available components. `--dry-run` includes the exact
+`components` field payload and performs no API call.
 
 **Priority by name or ID:** `--priority` sends the name (`{"name": ...}`) and stays
 the default. `--priority-id` sends `{"id": ...}` for instances whose priorities
@@ -360,6 +371,16 @@ budjira project create APX --name "Apodeixis" --like CDDSINT            # projec
 budjira project create OPS --name "Operations" --like CDDSINT --board none
 ```
 
+**Project components:** list and create components of the connection's project. Creation
+needs Jira's *Administer Projects* permission, refuses an existing name before the
+POST, and refreshes project metadata so `project show` shows the new component.
+
+```bash
+budjira project component list
+budjira project component create "Customer Portal" --description "Web application"
+budjira project component create "Customer Portal" --description "Web application" --dry-run
+```
+
 ### 6. Definition of Ready (DoR) Templates
 
 budjira supports customizable templates for different issue types to ensure consistent quality.
@@ -429,6 +450,11 @@ budjira issue update PROJ-123 \
   --priority Low \
   --add-label completed
 
+# Add/remove components without replacing the issue's other components
+budjira issue update PROJ-123 \
+  --add-component "Customer Portal" \
+  --remove-component "Legacy"
+
 # Link to epic
 budjira issue update PROJ-123 --epic PROJ-100
 
@@ -444,6 +470,11 @@ budjira issue delete PROJ-123 --force
 # Delete issue and its subtasks
 budjira issue delete PROJ-123 --delete-subtasks
 ```
+
+Component updates use Jira's `update.components` add/remove operations, so unmentioned
+components stay untouched. All supplied names are checked before transitions or field
+updates; an unknown name changes nothing and the error lists the project's components.
+`--dry-run` prints the exact `update.components` payload without applying it.
 
 **Transition screen fields**
 

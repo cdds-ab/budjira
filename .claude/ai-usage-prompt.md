@@ -288,6 +288,9 @@ budjira search --assignee currentUser()
 # Multiple filters (combined with AND)
 budjira search --project MYPROJ --type Bug --status Open
 
+# Filter by component (always quoted, safe for spaces/reserved JQL words)
+budjira search --component "Customer Portal"
+
 # Limit results (total across pages; --max, --limit and --max-results are the same option)
 budjira search --status "To Do" --limit 10
 ```
@@ -297,6 +300,7 @@ budjira search --status "To Do" --limit 10
 - `--status STATUS`: Filter by status name
 - `--assignee USER`: Filter by assignee (supports currentUser())
 - `--type TYPE`: Filter by issue type (Bug, Story, Task, etc.)
+- `--component NAME`: Filter by component (always double-quoted and escaped in JQL)
 - `--max N` / `--limit N` / `--max-results N`: Limit total number of results (default: 50)
 
 ### Search Output
@@ -378,6 +382,7 @@ budjira create issue "Issue summary" --no-interactive [OPTIONS]
   that reject priority names (mutually exclusive with `--priority`)
 - `--assignee USER`: Assign to user (username or account ID)
 - `--label TAG`: Add label (can be used multiple times)
+- `--component NAME`: Set component (repeatable; validated against the project's live components before creation; unknown names list the available components)
 - `--project KEY`: Override default project
 - `--epic KEY`: Link to epic during creation
 - `--parent KEY`: Parent issue key for sub-tasks (required when the type is a sub-task)
@@ -458,6 +463,47 @@ budjira project clear
 connection-specific AI prompt. The cache lives in `~/.config/budjira/cache/` and expires
 automatically; `sync --force` refreshes it on demand.
 
+### Listing and creating projects
+
+**Available since v1.38.0**
+
+```bash
+# All projects the token can see: key, name, id, company-/team-managed, lead
+budjira project list
+budjira --format json project list
+
+# Preview: reads the reference project, prints the payloads, creates nothing
+budjira project create APX --name "Apodeixis" --like CDDSINT --dry-run
+
+# Create a company-managed project sharing CDDSINT's issue type, screen and
+# workflow schemes, plus a Kanban board on "project = APX ORDER BY Rank ASC"
+budjira project create APX --name "Apodeixis" --like CDDSINT
+
+# Other board type, or none
+budjira project create OPS --name "Operations" --like CDDSINT --board scrum
+budjira project create OPS --name "Operations" --like CDDSINT --board none
+
+# Live components of the connection's project, and create a new one
+budjira project component list
+budjira project component create "Customer Portal" --description "Web application"
+budjira project component create "Customer Portal" --description "Web application" --dry-run
+```
+
+Component notes:
+- `project component list` reads live Jira data, not the metadata cache.
+- `project component create` checks for an existing name before `POST`, needs
+  **Administer Projects**, and refreshes metadata so `project show` shows it.
+- Its `--dry-run` prints the exact POST payload without any API call.
+
+**Notes:**
+- Use `project list` to check whether a key exists — `search "project = KEY"` returns
+  "No issues found" for an empty project and a missing one alike.
+- `--like` needs a **company-managed** reference; team-managed projects have no schemes.
+- You become the project lead; issues start unassigned. The permission scheme stays at
+  the default (Jira Free does not allow changing it).
+- Needs the Jira global permission **Administer Jira**. If the board step fails, the
+  project already exists — the error says so; do not re-run `create`.
+
 ## Definition of Ready (DoR) Templates
 
 ### Manage DoR Templates
@@ -537,6 +583,8 @@ Update existing issues with status transitions, field changes, and label managem
   (overrides the connection setting for this call)
 - `--add-label TAG`: Add label (repeatable)
 - `--remove-label TAG`: Remove label (repeatable)
+- `--add-component NAME`: Add component via `update.components` (repeatable; never replaces other components)
+- `--remove-component NAME`: Remove component via `update.components` (repeatable)
 - `--epic EPIC-KEY`, `-e`: Link issue to epic
 - `--field KEY=VALUE`: Transition screen field, by field id or display name (repeatable, requires `--status`)
 - `--dry-run`: Show what would be sent without doing it — the transition and its
@@ -579,9 +627,17 @@ budjira issue update PROJ-123 \
   --add-label backend \
   --add-label security
 
+# Add/remove components without replacing unmentioned ones
+budjira issue update PROJ-123 --add-component B --remove-component A
+
 # Preview the exact payload without applying it (no API write)
 budjira issue update PROJ-123 --priority High --description "Text" --dry-run
+budjira issue update PROJ-123 --add-component B --dry-run
 ```
+
+Component updates are validated against the issue project's live components before
+transitions or field updates run. Unknown names fail with the available names listed
+and perform no write. Dry-run prints `update.components` without applying it.
 
 ### Transition Screen Fields
 

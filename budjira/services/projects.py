@@ -1,4 +1,4 @@
-"""Project administration service: list projects, create a project like another.
+"""Project administration service: projects and project components.
 
 The jira library has no public API for project search, scheme lookup, project
 creation with schemes, or agile board creation, so this service talks to the
@@ -22,7 +22,7 @@ from typing import Any
 
 from jira.exceptions import JIRAError
 
-from budjira.models.project import BoardType, ProjectSummary, ReferenceProject
+from budjira.models.project import BoardType, ProjectComponent, ProjectSummary, ReferenceProject
 from budjira.services.base import BaseJiraService
 from budjira.utils.errors import (
     AuthenticationError,
@@ -77,6 +77,14 @@ def build_project_payload(
         if scheme_id is not None:
             # Jira returns these IDs as strings but expects int64 on create.
             payload[field] = int(scheme_id)
+    return payload
+
+
+def build_component_payload(project_key: str, name: str, description: str | None = None) -> dict[str, Any]:
+    """Build the ``POST /rest/api/3/component`` body."""
+    payload: dict[str, Any] = {"project": project_key, "name": name}
+    if description is not None:
+        payload["description"] = description
     return payload
 
 
@@ -200,6 +208,43 @@ class ProjectService(BaseJiraService):
             if page.get("isLast", True) or not values:
                 return projects
             start_at += len(values)
+
+    def list_components(self, project_key: str) -> list[ProjectComponent]:
+        """List the live components of a project."""
+        self._log_operation("List project components", project_key=project_key)
+        values = self._call("List project components", "get", f"project/{project_key}/components")
+        return [
+            ProjectComponent(
+                id=str(component.get("id", "")),
+                name=component.get("name", ""),
+                description=component.get("description"),
+            )
+            for component in values
+        ]
+
+    def create_component(self, payload: dict[str, Any]) -> ProjectComponent:
+        """Create a project component, rejecting an existing name before the POST."""
+        project_key = str(payload["project"])
+        name = str(payload["name"])
+        self._log_operation("Create project component", project_key=project_key, component=name)
+        if any(component.name == name for component in self.list_components(project_key)):
+            raise ValidationError(f"Component '{name}' already exists in project '{project_key}'.")
+        try:
+            created = self._rest("post", "component", json=payload)
+        except JIRAError as e:
+            if e.status_code == 400:
+                raise ValidationError(f"Jira rejected component '{name}': {_describe(e)}") from e
+            if e.status_code == 403:
+                raise PermissionError(
+                    f"Creating component '{name}' was refused: this needs the 'Administer Projects' "
+                    f"permission in project '{project_key}'. {_describe(e)}"
+                ) from e
+            raise self._generic_error(e, f"Create component '{name}'") from e
+        return ProjectComponent(
+            id=str(created.get("id", "")),
+            name=created.get("name", name),
+            description=created.get("description"),
+        )
 
     def project_exists(self, key: str) -> bool:
         """Whether a project with this key is visible to the token."""

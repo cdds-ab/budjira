@@ -1,4 +1,4 @@
-"""Models for Jira project administration (listing and creating projects)."""
+"""Models for Jira project administration (projects and components)."""
 
 from __future__ import annotations
 
@@ -22,6 +22,14 @@ class ProjectSummary(BaseModel):
     def management(self) -> str:
         """Human label for Jira's ``style`` (classic / next-gen)."""
         return {"classic": "company-managed", "next-gen": "team-managed"}.get(self.style, self.style)
+
+
+class ProjectComponent(BaseModel):
+    """One component of a Jira project."""
+
+    id: str
+    name: str
+    description: str | None = None
 
 
 class ReferenceProject(BaseModel):
