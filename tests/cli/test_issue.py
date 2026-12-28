@@ -747,3 +747,75 @@ def test_update_priority_and_priority_id_conflict(mock_client: MagicMock) -> Non
     assert result.exit_code == 1
     assert "cannot be used together" in result.stdout
     mock_client.update_issue.assert_not_called()
+
+
+def test_update_components_calls_service_before_other_updates(mock_client: MagicMock) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "-q",
+            "issue",
+            "update",
+            "TEST-123",
+            "--add-component",
+            "B",
+            "--remove-component",
+            "A",
+        ],
+    )
+
+    assert result.exit_code == 0, result.stdout
+    mock_client.issues.update_components.assert_called_once_with("TEST-123", add=["B"], remove=["A"])
+    assert "Component" in result.stdout
+
+
+def test_update_components_unknown_name_stops_all_mutations(mock_client: MagicMock) -> None:
+    from budjira.utils.errors import ValidationError
+
+    mock_client.issues.update_components.side_effect = ValidationError("Unknown component Missing; available: A, B")
+    result = runner.invoke(
+        app,
+        [
+            "-q",
+            "issue",
+            "update",
+            "TEST-123",
+            "--status",
+            "Done",
+            "--priority",
+            "High",
+            "--add-component",
+            "Missing",
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "Unknown component" in result.stdout
+    mock_client.issues.update_components.assert_called_once()
+    mock_client.transitions.transition.assert_not_called()
+    mock_client.update_issue.assert_not_called()
+
+
+def test_update_components_dry_run_prints_operations_without_api_writes(mock_client: MagicMock) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "-q",
+            "issue",
+            "update",
+            "TEST-123",
+            "--add-component",
+            "Customer Portal",
+            "--remove-component",
+            "next",
+            "--dry-run",
+        ],
+    )
+
+    assert result.exit_code == 0, result.stdout
+    assert "update.components payload" in result.stdout
+    assert '"add"' in result.stdout and "Customer Portal" in result.stdout
+    assert '"remove"' in result.stdout and "next" in result.stdout
+    mock_client.issues.update_components.assert_not_called()
+    mock_client.update_issue.assert_not_called()
+    mock_client.transitions.transition.assert_not_called()

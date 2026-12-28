@@ -470,3 +470,97 @@ class TestProjectCreate:
         assert data["like"] == "CDDSINT"
         assert data["filter_id"] == 10500
         assert data["board_id"] == 300
+
+
+@patch("budjira.core.jira_client.JiraClient.from_connection")
+@patch("budjira.cli.project.get_active_connection")
+class TestProjectComponentCommands:
+    def test_list_live_components_as_json(self, mock_get_conn: MagicMock, mock_from_connection: MagicMock) -> None:
+        from budjira.models.project import ProjectComponent
+
+        mock_get_conn.return_value = _make_connection()
+        client = MagicMock()
+        client.projects.list_components.return_value = [
+            ProjectComponent(id="10", name="Customer Portal", description="Web UI")
+        ]
+        mock_from_connection.return_value = client
+
+        result = runner.invoke(app, ["-q", "--format", "json", "project", "component", "list"])
+
+        assert result.exit_code == 0, result.stdout
+        client.projects.list_components.assert_called_once_with("TEST")
+        assert json.loads(result.stdout) == {
+            "total": 1,
+            "components": [{"id": "10", "name": "Customer Portal", "description": "Web UI"}],
+        }
+
+    def test_component_create_dry_run_never_constructs_client(
+        self, mock_get_conn: MagicMock, mock_from_connection: MagicMock
+    ) -> None:
+        mock_get_conn.return_value = _make_connection()
+
+        result = runner.invoke(
+            app,
+            [
+                "-q",
+                "--format",
+                "json",
+                "project",
+                "component",
+                "create",
+                "Customer Portal",
+                "--description",
+                "Web UI",
+                "--dry-run",
+            ],
+        )
+
+        assert result.exit_code == 0, result.stdout
+        assert json.loads(result.stdout) == {
+            "dry_run": True,
+            "component": {"project": "TEST", "name": "Customer Portal", "description": "Web UI"},
+        }
+        mock_from_connection.assert_not_called()
+
+    def test_component_create_refreshes_cache_for_project_show(
+        self, mock_get_conn: MagicMock, mock_from_connection: MagicMock
+    ) -> None:
+        from budjira.models.project import ProjectComponent
+
+        mock_get_conn.return_value = _make_connection()
+        client = MagicMock()
+        client.projects.create_component.return_value = ProjectComponent(id="10", name="New Component")
+        refreshed = _make_metadata().model_copy(update={"components": ["Backend", "Frontend", "New Component"]})
+        client.metadata.fetch_project_metadata.return_value = refreshed
+        mock_from_connection.return_value = client
+        cache = MagicMock()
+        cache.load.return_value = refreshed
+
+        with patch("budjira.cli.project._get_metadata_cache", return_value=cache):
+            create_result = runner.invoke(app, ["-q", "project", "component", "create", "New Component"])
+            show_result = runner.invoke(app, ["-q", "project", "show"])
+
+        assert create_result.exit_code == 0, create_result.stdout
+        assert show_result.exit_code == 0, show_result.stdout
+        client.projects.create_component.assert_called_once_with({"project": "TEST", "name": "New Component"})
+        client.metadata.fetch_project_metadata.assert_called_once_with("TEST")
+        cache.save.assert_called_once_with(mock_get_conn.return_value, refreshed)
+        assert "New Component" in show_result.stdout
+
+    def test_component_duplicate_is_reported_without_cache_refresh(
+        self, mock_get_conn: MagicMock, mock_from_connection: MagicMock
+    ) -> None:
+        from budjira.utils.errors import ValidationError
+
+        mock_get_conn.return_value = _make_connection()
+        client = MagicMock()
+        client.projects.create_component.side_effect = ValidationError("Component 'Backend' already exists")
+        mock_from_connection.return_value = client
+
+        with patch("budjira.cli.project._get_metadata_cache") as get_cache:
+            result = runner.invoke(app, ["-q", "project", "component", "create", "Backend"])
+
+        assert result.exit_code == 1
+        assert "already exists" in result.stdout
+        get_cache.assert_not_called()
+        client.metadata.fetch_project_metadata.assert_not_called()

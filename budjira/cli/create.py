@@ -641,6 +641,7 @@ def _display_create_dry_run(
     labels: list[str],
     epic: str | None,
     priority_id: str | None = None,
+    components: list[str] | None = None,
 ) -> None:
     """Show the exact create payload without touching the API.
 
@@ -656,6 +657,7 @@ def _display_create_dry_run(
         labels: Labels if given
         epic: Epic key the issue would be linked to after creation
         priority_id: Priority as numeric ID if given
+        components: Components if given
     """
     fields = build_create_fields(
         project_key,
@@ -668,6 +670,7 @@ def _display_create_dry_run(
         dialect,
         extra_fields,
         priority_id=priority_id,
+        components=components,
     )
     console.print(f"\n[cyan]Dry run:[/cyan] would create {issue_type} in project {project_key} — no API call made")
     console.print("[cyan]fields payload:[/cyan]")
@@ -729,6 +732,11 @@ def issue(
         "--label",
         "-l",
         help="Labels (can be specified multiple times)",
+    ),
+    components: list[str] = typer.Option(
+        None,
+        "--component",
+        help="Components (can be specified multiple times)",
     ),
     interactive: bool = typer.Option(
         True,
@@ -816,7 +824,10 @@ def issue(
         budjira create issue "Fix bug" --type Bug --custom affected_system=Infrastructure --no-interactive
 
         # Multiple custom fields
-        budjira create issue "New feature" --type Story --custom env=Production --custom component=API
+        budjira create issue "New feature" --type Story --custom env=Production
+
+        # System components (repeatable)
+        budjira create issue "New feature" --type Story --component API --component UI
 
         # Preview the exact payload (fields + converted description) without creating
         budjira create issue "Fix login bug" --type Bug --dry-run --no-interactive
@@ -883,6 +894,7 @@ def issue(
                 labels,
                 epic,
                 priority_id=priority_id,
+                components=components,
             )
             return
 
@@ -900,6 +912,7 @@ def issue(
             assignee=assignee,
             labels=labels,
             description_dialect=resolved_dialect,
+            components=components,
             **extra_fields,
         )
 

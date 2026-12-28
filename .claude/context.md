@@ -11,10 +11,18 @@
 ## Aktueller Stand
 
 ### Version & Release Status
-- **Current Version**: v1.34.0
-- **Branch**: fix/sprint-pagination-140 (#140: `sprint move --to <name>` / `sprint list` ohne `--state` sahen nur die ersten 50 Sprints — `get_sprints()` holt jetzt alle Pages via `maxResults=False`; implementiert + getestet, nicht released)
+- **Current Version**: 1.38.1 (unbumped working tree)
+- **Branch**: `feat/issue-158-components` — component integration (#158) implemented and locally verified, not committed or released
 - **Status**: Local-first release workflow live (cz bump owns versioning)
-- **Last Update**: 2026-09-25
+- **Last Update**: 2026-12-28
+
+### Components (#158, local implementation)
+
+- `create issue --component NAME` (repeatable) and `issue update --add-component/--remove-component NAME` (repeatable); updates use `update.components` add/remove operations and never replace unmentioned components.
+- All real create/update component writes prevalidate names against the project's live components and list available names on unknown input without writing.
+- `search --component NAME` always quotes and escapes the JQL value.
+- `project component list` reads live components; `project component create` supports description and dry-run, rejects duplicates before POST, and refreshes metadata so `project show` shows the new component.
+- Tests: full suite **1546 passed, 3 skipped**, total coverage **89.66%** (2026-12-28), all Jira interactions mocked.
 
 ### Recent Releases (seit v1.8.1)
 

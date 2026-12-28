@@ -34,6 +34,13 @@ _JQL_QUOTED_PROJECT_RE = re.compile(
 # ORDER BY must stay outside the parenthesised scoped query
 _JQL_ORDER_BY_RE = re.compile(r"\border\s+by\b", re.IGNORECASE)
 
+
+def _quote_jql_string(value: str) -> str:
+    """Return a double-quoted JQL string literal with escapes preserved safely."""
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
 app = typer.Typer(
     name="search",
     help="Search for Jira issues",
@@ -72,6 +79,11 @@ def search(
         "-t",
         help="Filter by issue type (Bug, Task, Story, etc.)",
     ),
+    component: str = typer.Option(
+        None,
+        "--component",
+        help="Filter by component name (always quoted in JQL)",
+    ),
     max_results: int = typer.Option(
         50,
         "--max",
@@ -98,7 +110,7 @@ def search(
     """Search for Jira issues using JQL or filters.
 
     You can either provide a raw JQL query string or use the filter options
-    (project, status, assignee, type) to build a query automatically.
+    (project, status, assignee, type, component) to build a query automatically.
     Raw JQL without a project clause is scoped to the connection's project
     by default; --all-projects disables that.
 
@@ -110,8 +122,9 @@ def search(
         # Search using filters
         budjira search --status "In Progress" --assignee currentUser()
 
-        # Search for bugs in specific project
+        # Search for bugs in specific project or by component
         budjira search --project PROJ --type Bug
+        budjira search --component "Customer Portal"
     """
     try:
         # Get active connection (from --connection, env var, or config)
@@ -140,6 +153,8 @@ def search(
                     jql_parts.append(f"assignee = '{assignee}'")
             if issue_type:
                 jql_parts.append(f"type = '{issue_type}'")
+            if component is not None:
+                jql_parts.append(f"component = {_quote_jql_string(component)}")
 
             jql = " AND ".join(jql_parts)
 

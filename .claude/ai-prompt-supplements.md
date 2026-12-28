@@ -6,10 +6,10 @@ This file contains manually curated sections for the AI usage prompt that cannot
 
 ## Version Tracking
 
-- **Last Updated:** 2026-02-23
-- **Commands Covered:** connect, search, create, update, delete, link, ai, tempo, workflow, JSON output
+- **Last Updated:** 2026-12-28
+- **Commands Covered:** connect, search, create, update, delete, link, ai, tempo, workflow, project component, JSON output
 - **Last Reviewed By:** Human developer
-- **Recent Changes:** Added workflow profiles for cross-instance operations (v1.16.0), issue delete (v1.15.0), issue linking (v1.14.0)
+- **Recent Changes:** Added component creation/update/search and project component administration guidance (#158)
 
 ## Common Workflows for AI Assistants
 
@@ -342,6 +342,9 @@ determined. Use `--all-projects` for instance-wide exports.
 - Some fields are project-specific (custom fields)
 - Assignee can be username or account ID
 - Labels cannot contain spaces (use hyphens instead)
+- Components use `--component` / `--add-component` / `--remove-component`, not custom fields
+- Updates use Jira's add/remove operations and preserve unmentioned components
+- Component names are validated before writes; errors list the project's available names
 - Description supports Jira formatting (not Markdown)
 
 ### Performance

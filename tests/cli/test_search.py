@@ -704,3 +704,36 @@ class TestSearchRejectedCredentials:
 
         assert result.exit_code == 0, result.stdout
         assert "No issues found" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("value", "clause"),
+    [
+        ("Customer Portal", 'component = "Customer Portal"'),
+        ("next", 'component = "next"'),
+        ('A "quoted"', 'component = "A \\"quoted\\""'),
+        ("A\\B", 'component = "A\\\\B"'),
+    ],
+)
+@pytest.mark.parametrize("all_projects", [False, True])
+@patch("budjira.cli.search.JiraClient")
+@patch("budjira.cli.search.get_active_connection")
+def test_search_component_is_always_quoted(
+    mock_get_connection: Mock,
+    mock_jira_client_class: Mock,
+    all_projects: bool,
+    value: str,
+    clause: str,
+    mock_connection: Connection,
+) -> None:
+    mock_get_connection.return_value = mock_connection
+    mock_client = MagicMock()
+    mock_client.search_issues.return_value = []
+    mock_jira_client_class.from_connection.return_value = mock_client
+    args = ["--component", value] + (["--all-projects"] if all_projects else [])
+
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 0, result.stdout
+    expected = clause if all_projects else f"project = TEST AND {clause}"
+    mock_client.search_issues.assert_called_once_with(expected, max_results=50)

@@ -1,4 +1,4 @@
-"""Project commands: metadata cache (sync/show/clear) and administration (list/create)."""
+"""Project commands: metadata cache, project administration, and components."""
 
 from __future__ import annotations
 
@@ -14,7 +14,12 @@ from rich.table import Table
 
 from budjira.config import get_settings
 from budjira.config.metadata_cache import MetadataCache
-from budjira.services.projects import build_board_payload, build_filter_payload, build_project_payload
+from budjira.services.projects import (
+    build_board_payload,
+    build_component_payload,
+    build_filter_payload,
+    build_project_payload,
+)
 from budjira.utils.connection import get_active_connection
 from budjira.utils.errors import BudjiraError, ValidationError
 from budjira.utils.formatter import OutputFormatter
@@ -28,6 +33,13 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 console = Console()
+
+component_app = typer.Typer(
+    name="component",
+    help="List and create components of the connection's project",
+    no_args_is_help=True,
+)
+app.add_typer(component_app)
 
 # Jira Cloud's default key rule: a letter, then letters/digits/underscore, 2-10 chars.
 _PROJECT_KEY = re.compile(r"^[A-Z][A-Z0-9_]{1,9}$")
@@ -378,6 +390,94 @@ def create_project(
         base_url = str(connection.url).rstrip("/")
         console.print(f"\n[dim]View in Jira: {base_url}/browse/{key}[/dim]")
 
+    except BudjiraError as e:
+        console.print(f"[red]✗[/red] {e}", style="red")
+        raise typer.Exit(1) from None
+
+
+@component_app.command("list")
+def list_project_components(
+    ctx: typer.Context,
+    connection_name: Annotated[
+        str | None,
+        typer.Option("--connection", "-c", help="Connection name (uses active connection if not specified)"),
+    ] = None,
+) -> None:
+    """List the connection project's live components."""
+    try:
+        from budjira.core.jira_client import JiraClient
+
+        connection = get_active_connection(connection_name)
+        components = JiraClient.from_connection(connection).projects.list_components(connection.project_key)
+        if _is_json(ctx):
+            OutputFormatter.output_json(
+                {"total": len(components), "components": [component.model_dump() for component in components]}
+            )
+            return
+
+        table = Table(show_header=True, header_style="bold", box=None, padding=(0, 2))
+        table.add_column("Name", style="cyan")
+        table.add_column("ID", style="dim")
+        table.add_column("Description")
+        for component in components:
+            table.add_row(component.name, component.id, component.description or "")
+        console.print(table)
+        console.print(f"\n[dim]{len(components)} components in {connection.project_key}[/dim]")
+    except BudjiraError as e:
+        console.print(f"[red]✗[/red] {e}", style="red")
+        raise typer.Exit(1) from None
+
+
+@component_app.command("create")
+def create_project_component(
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument(help="Component name")],
+    description: Annotated[str | None, typer.Option("--description", "-d", help="Component description")] = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Print the component payload without calling Jira")
+    ] = False,
+    connection_name: Annotated[
+        str | None,
+        typer.Option("--connection", "-c", help="Connection name (uses active connection if not specified)"),
+    ] = None,
+) -> None:
+    """Create a component in the connection's project and refresh project metadata."""
+    try:
+        from budjira.core.jira_client import JiraClient
+
+        name = name.strip()
+        if not name:
+            raise ValidationError("Component name must not be empty.")
+
+        connection = get_active_connection(connection_name)
+        payload = build_component_payload(connection.project_key, name, description)
+        if dry_run:
+            plan = {"dry_run": True, "component": payload}
+            if _is_json(ctx):
+                OutputFormatter.output_json(plan)
+            else:
+                console.print("[cyan]Dry run:[/cyan] would create component — no API call made")
+                console.print(Syntax(json.dumps(payload, indent=2, ensure_ascii=False), "json", word_wrap=True))
+            return
+
+        client = JiraClient.from_connection(connection)
+        created = client.projects.create_component(payload)
+        try:
+            metadata = client.metadata.fetch_project_metadata(connection.project_key)
+            _get_metadata_cache().save(connection, metadata)
+        except Exception as e:
+            raise BudjiraError(
+                f"Component '{name}' was created in {connection.project_key}, "
+                f"but refreshing the metadata cache failed: {e}"
+            ) from e
+
+        if _is_json(ctx):
+            OutputFormatter.output_json({"component": created.model_dump()})
+            return
+        console.print(
+            f"[green]✓[/green] Created component [cyan]{created.name}[/cyan] in {connection.project_key} "
+            f"(id {created.id}); project metadata refreshed"
+        )
     except BudjiraError as e:
         console.print(f"[red]✗[/red] {e}", style="red")
         raise typer.Exit(1) from None

@@ -355,3 +355,74 @@ class TestCreateBoard:
 
         with pytest.raises(JiraAPIError, match="no board for you"):
             ProjectService(client).create_board(build_board_payload("APX", 10500, "kanban"))
+
+
+class TestProjectComponents:
+    def test_payload_includes_project_name_and_optional_description(self) -> None:
+        from budjira.services.projects import build_component_payload
+
+        assert build_component_payload("PROJ", "A", "First") == {
+            "project": "PROJ",
+            "name": "A",
+            "description": "First",
+        }
+        assert build_component_payload("PROJ", "A") == {"project": "PROJ", "name": "A"}
+
+    def test_list_components_reads_live_project_endpoint(self) -> None:
+        from budjira.models.project import ProjectComponent
+
+        client = _client()
+        client._session.get.return_value = _response(
+            [{"id": "10", "name": "A", "description": "First"}, {"id": "11", "name": "B"}]
+        )
+
+        components = ProjectService(client).list_components("PROJ")
+
+        assert components == [
+            ProjectComponent(id="10", name="A", description="First"),
+            ProjectComponent(id="11", name="B", description=None),
+        ]
+        assert client._session.get.call_args.args[0] == ("https://x.atlassian.net/rest/api/3/project/PROJ/components")
+
+    def test_create_component_posts_after_duplicate_check(self) -> None:
+        from budjira.models.project import ProjectComponent
+
+        client = _client()
+        client._session.get.return_value = _response([{"id": "1", "name": "A"}])
+        client._session.post.return_value = _response(
+            {"id": "2", "name": "B", "description": "Second"}, status_code=201
+        )
+        payload = {"project": "PROJ", "name": "B", "description": "Second"}
+
+        created = ProjectService(client).create_component(payload)
+
+        assert created == ProjectComponent(id="2", name="B", description="Second")
+        assert client._session.post.call_args.args[0] == "https://x.atlassian.net/rest/api/3/component"
+        assert client._session.post.call_args.kwargs["json"] == payload
+
+    def test_create_component_duplicate_never_posts(self) -> None:
+        client = _client()
+        client._session.get.return_value = _response([{"id": "1", "name": "A"}])
+
+        with pytest.raises(ValidationError, match="already exists"):
+            ProjectService(client).create_component({"project": "PROJ", "name": "A"})
+
+        client._session.post.assert_not_called()
+
+    def test_create_component_missing_permission_is_actionable(self) -> None:
+        client = _client()
+        client._session.get.return_value = _response([])
+        client._session.post.return_value = _response({"errorMessages": ["Forbidden"]}, status_code=403)
+
+        with pytest.raises(BudjiraPermissionError, match="Administer Projects"):
+            ProjectService(client).create_component({"project": "PROJ", "name": "B"})
+
+    def test_create_component_400_is_validation_error(self) -> None:
+        client = _client()
+        client._session.get.return_value = _response([])
+        client._session.post.return_value = _response(
+            {"errors": {"name": "Component name is invalid"}}, status_code=400
+        )
+
+        with pytest.raises(ValidationError, match="Component name is invalid"):
+            ProjectService(client).create_component({"project": "PROJ", "name": "Bad"})
