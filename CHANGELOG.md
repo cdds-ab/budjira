@@ -1,6 +1,12 @@
 # CHANGELOG
 
 
+## v1.39.0 (2026-12-28)
+
+### Feat
+
+- **components**: add component support to issues, search, and projects
+
 ## v1.38.1 (2026-11-03)
 
 ### Fix
