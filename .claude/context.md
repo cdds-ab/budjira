@@ -11,23 +11,24 @@
 ## Aktueller Stand
 
 ### Version & Release Status
-- **Current Version**: 1.38.1 (unbumped working tree)
-- **Branch**: `feat/issue-158-components` — component integration (#158) implemented and locally verified, not committed or released
-- **Status**: Local-first release workflow live (cz bump owns versioning)
+- **Current Version**: v1.39.0
+- **Branch**: `master` — #158 merged in `30c6f85`, released in `97ae227` with annotated tag `v1.39.0`, lock sync in `db3fdd3`
+- **Status**: Release published; release workflow and master CI green; #158 closed as completed
 - **Last Update**: 2026-12-28
 
-### Components (#158, local implementation)
+### Components (#158, v1.39.0)
 
 - `create issue --component NAME` (repeatable) and `issue update --add-component/--remove-component NAME` (repeatable); updates use `update.components` add/remove operations and never replace unmentioned components.
 - All real create/update component writes prevalidate names against the project's live components and list available names on unknown input without writing.
 - `search --component NAME` always quotes and escapes the JQL value.
 - `project component list` reads live components; `project component create` supports description and dry-run, rejects duplicates before POST, and refreshes metadata so `project show` shows the new component.
-- Tests: full suite **1546 passed, 3 skipped**, total coverage **89.66%** (2026-12-28), all Jira interactions mocked.
+- Tests: full suite **1546 passed, 3 skipped**, total coverage **89.66%** (2026-12-28), all Jira interactions mocked. Release checks: wheel SHA-256 verified, isolated install reports `1.39.0`, and all new CLI help options are present. No live Jira API verification was run.
 
 ### Recent Releases (seit v1.8.1)
 
 | Version | Datum | Typ | Beschreibung |
 |---------|-------|-----|--------------|
+| **v1.39.0** | 2026-12-28 | feat | #158: Jira components — set on create, add/remove on update without replacing, quoted search, and project component list/create |
 | **v1.30.0** | 2026-08-29 | feat | #123: `default_bucket` im Billing-Block — Precedence Issue→Label→Default→uncategorised; mit Default meldet `--validate` nur noch mehrdeutige Labels |
 | **v1.29.0** | 2026-08-29 | feat | #122: `workflow billing --mine/--all` + `mine_by_default` + Contributor-Zähler (`Bookers: N`) in Header und JSON — Fremdbuchungen auf geteilter Tempo-Instanz werden sichtbar statt still summiert |
 | **v1.28.0** | 2026-08-29 | feat | #121: `issue_categories` im Billing-Block — Kollektiv-Tickets (das Ticket IST die Kategorie) mappen Booking-Key→Bucket, gewinnen vor Labels, sind unabhängig vom Projekt-Mapping im Scope |
